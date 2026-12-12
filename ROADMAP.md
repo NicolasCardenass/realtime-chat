@@ -1,0 +1,22 @@
+# Roadmap
+
+- [x] Monorepo setup: pnpm workspaces, TypeScript, ESLint, Prettier, README and roadmap
+- [ ] Shared protocol package: typed Socket.IO events and zod payload schemas
+- [ ] Server skeleton: Fastify + Socket.IO, configuration, health check, graceful shutdown
+- [ ] Database: PostgreSQL schema with Drizzle (users, rooms, members, messages, read state)
+- [ ] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
+- [ ] Rooms: create, join, leave and list (REST + socket events)
+- [ ] Messages: send, persist and broadcast; history with cursor pagination
+- [ ] Presence: online/offline per room, with multiple tabs per user
+- [ ] Typing indicators with throttling and automatic expiry
+- [ ] Read receipts
+- [ ] Horizontal scaling: Redis adapter and Redis-backed presence, tested with two server instances
+- [ ] Rate limiting and message validation
+- [ ] Web client: Vite + React scaffold and authentication pages
+- [ ] Web client: room list and chat view with history and infinite scroll
+- [ ] Web client: presence, typing indicators and read receipts
+- [ ] Reconnection: outbox for unsent messages and resync after reconnecting
+- [ ] End-to-end tests with Playwright (two users in two browsers)
+- [ ] Docker Compose: two server replicas behind nginx, Redis and PostgreSQL
+- [ ] CI (lint, types, unit and integration tests, e2e, Docker)
+- [ ] Final README
