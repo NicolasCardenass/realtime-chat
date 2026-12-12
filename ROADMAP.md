@@ -1,7 +1,7 @@
 # Roadmap
 
 - [x] Monorepo setup: pnpm workspaces, TypeScript, ESLint, Prettier, README and roadmap
-- [ ] Shared protocol package: typed Socket.IO events and zod payload schemas
+- [x] Shared protocol package: typed Socket.IO events and zod payload schemas
 - [ ] Server skeleton: Fastify + Socket.IO, configuration, health check, graceful shutdown
 - [ ] Database: PostgreSQL schema with Drizzle (users, rooms, members, messages, read state)
 - [ ] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
