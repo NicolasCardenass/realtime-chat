@@ -4,7 +4,7 @@
 - [x] Shared protocol package: typed Socket.IO events and zod payload schemas
 - [x] Server skeleton: Fastify + Socket.IO, configuration, health check, graceful shutdown
 - [x] Database: PostgreSQL schema with Drizzle (users, rooms, members, messages, read state)
-- [ ] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
+- [x] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
 - [ ] Rooms: create, join, leave and list (REST + socket events)
 - [ ] Messages: send, persist and broadcast; history with cursor pagination
 - [ ] Presence: online/offline per room, with multiple tabs per user

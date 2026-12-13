@@ -64,3 +64,21 @@ describe("ack helpers", () => {
     });
   });
 });
+
+describe("auth schemas", () => {
+  it("normalises emails", async () => {
+    const { registerSchema } = await import("./index.js");
+    const parsed = registerSchema.parse({
+      name: " Ana ",
+      email: " Ana@Chat.TEST ",
+      password: "s3cret-pass",
+    });
+    expect(parsed).toEqual({ name: "Ana", email: "ana@chat.test", password: "s3cret-pass" });
+  });
+
+  it("rejects short passwords and bad emails", async () => {
+    const { registerSchema } = await import("./index.js");
+    const result = registerSchema.safeParse({ name: "Ana", email: "ana@", password: "123" });
+    expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(["email", "password"]);
+  });
+});

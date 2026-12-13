@@ -46,3 +46,10 @@ export type HistoryPage = {
   /** Pass as `before` to load older messages; null when there are none. */
   nextCursor: string | null;
 };
+
+export type AuthResponse = {
+  /** Send as `Authorization: Bearer <token>` and in the socket handshake (`auth.token`). */
+  token: string;
+  expiresAt: string;
+  user: UserDto;
+};

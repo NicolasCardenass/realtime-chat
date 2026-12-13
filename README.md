@@ -60,6 +60,14 @@ Tests that need a database create and drop a throwaway one through an admin conn
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres pnpm test
 ```
 
+### Authentication
+
+`POST /api/auth/register` and `POST /api/auth/login` return a JWT. The client sends it as a
+`Bearer` token to the REST API and in the Socket.IO handshake (`auth: { token }`); sockets without a
+valid token are refused before connecting. Passwords are hashed with scrypt (salted, from Node's
+standard library), and login takes the same time whether or not the email exists, so it doesn't
+reveal which accounts are registered.
+
 ### Data model
 
 ```mermaid

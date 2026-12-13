@@ -2,13 +2,25 @@ import cors from "@fastify/cors";
 import type { ClientToServerEvents, ServerToClientEvents } from "@chat/protocol";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Server } from "socket.io";
+import { registerAuthRoutes } from "./auth/routes.js";
+import { TokenService } from "./auth/tokens.js";
 import type { Config } from "./config.js";
+import { createDatabase, createPool, type Database } from "./database/client.js";
 
-export type ChatServer = Server<ClientToServerEvents, ServerToClientEvents>;
+/** Data attached to each authenticated socket. */
+export type SocketData = { user: { id: string; name: string } };
+
+export type ChatServer = Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
 
 export type App = {
   http: FastifyInstance;
   io: ChatServer;
+  db: Database;
   /** Stop accepting connections, close sockets and HTTP. Safe to call more than once. */
   close(): Promise<void>;
 };
@@ -20,6 +32,11 @@ export async function buildApp(config: Config): Promise<App> {
     trustProxy: true,
   });
   await http.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
+
+  const pool = createPool(config.DATABASE_URL);
+  const db = createDatabase(pool);
+  const tokens = new TokenService(config.JWT_SECRET, config.JWT_TTL_SECONDS);
+  registerAuthRoutes(http, db, tokens);
 
   const io: ChatServer = new Server(http.server, {
     path: "/socket.io",
@@ -36,6 +53,15 @@ export async function buildApp(config: Config): Promise<App> {
     connections: io.engine.clientsCount,
   }));
 
+  // Only authenticated sockets connect: the client sends its token in `auth.token`.
+  io.use(async (socket, next) => {
+    const token: unknown = socket.handshake.auth.token;
+    const claims = typeof token === "string" ? await tokens.verify(token) : null;
+    if (!claims) return next(new Error("unauthorized"));
+    socket.data.user = { id: claims.userId, name: claims.name };
+    next();
+  });
+
   io.on("connection", (socket) => {
     http.log.debug({ socket: socket.id }, "socket connected");
     socket.on("disconnect", (reason) => {
@@ -47,11 +73,13 @@ export async function buildApp(config: Config): Promise<App> {
   return {
     http,
     io,
+    db,
     close() {
       // io.close() also closes the underlying HTTP server, so Fastify must not close it again.
       closing ??= (async () => {
         await new Promise<void>((resolve) => io.close(() => resolve()));
         await http.close();
+        await pool.end();
       })();
       return closing;
     },

@@ -55,3 +55,30 @@ export type SendMessageInput = z.input<typeof sendMessageSchema>;
 export type TypingInput = z.infer<typeof typingSchema>;
 export type MarkReadInput = z.infer<typeof markReadSchema>;
 export type HistoryQuery = z.input<typeof historyQuerySchema>;
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email("Enter a valid email address"));
+
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must have at least 2 characters")
+    .max(LIMITS.userNameLength, `Name must have at most ${LIMITS.userNameLength} characters`),
+  email: emailSchema,
+  password: z
+    .string()
+    .min(8, "Password must have at least 8 characters")
+    .max(128, "Password must have at most 128 characters"),
+});
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Enter your password"),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
