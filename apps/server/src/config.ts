@@ -13,6 +13,7 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().min(0).max(65_535).default(4000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   CORS_ORIGINS: csv.default(["http://localhost:5173"]),
+  DATABASE_URL: z.url().default("postgres://chat:chat@localhost:5432/chat"),
   /** Identifies this process in logs and health checks when several instances run. */
   INSTANCE_ID: z.string().default(() => `server-${process.pid}`),
 });

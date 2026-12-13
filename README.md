@@ -45,9 +45,36 @@ Requirements: Node.js 22+ and pnpm 10+.
 
 ```bash
 pnpm install
-pnpm lint
-pnpm format:check
+pnpm --filter @chat/protocol build
+
+# Server (needs PostgreSQL)
+cp apps/server/.env.example apps/server/.env
+pnpm --filter @chat/server build
+pnpm --filter @chat/server db:migrate
+pnpm --filter @chat/server dev          # http://localhost:4000/api/health
 ```
+
+Tests that need a database create and drop a throwaway one through an admin connection:
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres pnpm test
+```
+
+### Data model
+
+```mermaid
+erDiagram
+    users ||--o{ rooms : creates
+    users ||--o{ room_members : joins
+    rooms ||--o{ room_members : has
+    rooms ||--o{ messages : contains
+    users ||--o{ messages : writes
+    messages |o--o{ room_members : "last read by"
+```
+
+Messages are ordered by an identity column (`seq`) rather than by timestamp, so history is stable
+even when two servers write in the same millisecond. A unique index on `(author_id, client_id)`
+makes resending a message after a reconnect harmless.
 
 ## License
 
