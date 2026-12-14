@@ -6,7 +6,7 @@
 - [x] Database: PostgreSQL schema with Drizzle (users, rooms, members, messages, read state)
 - [x] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
 - [x] Rooms: create, join, leave and list (REST + socket events)
-- [ ] Messages: send, persist and broadcast; history with cursor pagination
+- [x] Messages: send, persist and broadcast; history with cursor pagination
 - [ ] Presence: online/offline per room, with multiple tabs per user
 - [ ] Typing indicators with throttling and automatic expiry
 - [ ] Read receipts

@@ -68,6 +68,31 @@ valid token are refused before connecting. Passwords are hashed with scrypt (sal
 standard library), and login takes the same time whether or not the email exists, so it doesn't
 reveal which accounts are registered.
 
+### Real-time protocol
+
+Clients talk to the server over Socket.IO with events typed in `packages/protocol`. Every request
+is answered through an acknowledgement with the same shape, so the client can simply
+`await socket.emitWithAck(...)`:
+
+```ts
+const result = await socket.emitWithAck("message:send", { roomId, body: "Hi!", clientId });
+// { ok: true, data: MessageDto } or { ok: false, error: "…", fieldErrors?: { body: "…" } }
+```
+
+| Client → server   | What it does                                                                     |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `room:join`       | Join a room (idempotent); returns the room and who's online                      |
+| `room:leave`      | Leave a room on every tab of the user                                            |
+| `message:send`    | Store and broadcast a message; retries with the same `clientId` are deduplicated |
+| `message:history` | Older messages, newest page first, with a cursor for the next page               |
+
+| Server → client | When                                         |
+| --------------- | -------------------------------------------- |
+| `message:new`   | Someone else in a joined room sent a message |
+
+History pages are cut by the message sequence rather than by offset, so messages arriving while a
+user scrolls back never shift or repeat older pages.
+
 ### Data model
 
 ```mermaid

@@ -8,6 +8,8 @@ import { TokenService } from "./auth/tokens.js";
 import type { Config } from "./config.js";
 import { ChatError } from "./errors.js";
 import { createDatabase, createPool, type Database } from "./database/client.js";
+import { MessageService } from "./messages/service.js";
+import { registerMessageHandlers } from "./messages/socket.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
 import { RoomService } from "./rooms/service.js";
 import { registerRoomHandlers } from "./rooms/socket.js";
@@ -63,6 +65,7 @@ export async function buildApp(config: Config): Promise<App> {
   registerAuthRoutes(http, db, tokens);
   const rooms = new RoomService(db);
   registerRoomRoutes(http, rooms, createAuthGuard(tokens));
+  const messages = new MessageService(db, rooms);
 
   const io: ChatServer = new Server(http.server, {
     path: "/socket.io",
@@ -93,6 +96,7 @@ export async function buildApp(config: Config): Promise<App> {
     // A per-user channel reaches every tab the user has open, on any instance.
     void socket.join(`user:${socket.data.user.id}`);
     registerRoomHandlers(io, socket, rooms, http.log);
+    registerMessageHandlers(socket, messages, http.log);
     socket.on("disconnect", (reason) => {
       http.log.debug({ socket: socket.id, reason }, "socket disconnected");
     });
