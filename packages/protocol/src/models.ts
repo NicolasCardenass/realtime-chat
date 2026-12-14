@@ -10,6 +10,8 @@ export type RoomDto = {
   name: string;
   createdAt: string;
   memberCount: number;
+  /** Whether the current user is a member. */
+  joined: boolean;
 };
 
 export type MessageDto = {

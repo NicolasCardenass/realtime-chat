@@ -1,16 +1,28 @@
 import cors from "@fastify/cors";
 import type { ClientToServerEvents, ServerToClientEvents } from "@chat/protocol";
 import Fastify, { type FastifyInstance } from "fastify";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
+import { createAuthGuard } from "./auth/guard.js";
 import { registerAuthRoutes } from "./auth/routes.js";
 import { TokenService } from "./auth/tokens.js";
 import type { Config } from "./config.js";
+import { ChatError } from "./errors.js";
 import { createDatabase, createPool, type Database } from "./database/client.js";
+import { registerRoomRoutes } from "./rooms/routes.js";
+import { RoomService } from "./rooms/service.js";
+import { registerRoomHandlers } from "./rooms/socket.js";
 
 /** Data attached to each authenticated socket. */
 export type SocketData = { user: { id: string; name: string } };
 
 export type ChatServer = Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
+
+export type ChatSocket = Socket<
   ClientToServerEvents,
   ServerToClientEvents,
   Record<string, never>,
@@ -33,10 +45,24 @@ export async function buildApp(config: Config): Promise<App> {
   });
   await http.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
 
+  // Expected errors (room not found...) become JSON responses with their status code.
+  http.setErrorHandler((error, request, reply) => {
+    if (error instanceof ChatError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
+    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    if (status >= 500) request.log.error(error);
+    return reply
+      .status(status)
+      .send({ error: status >= 500 ? "Internal server error" : (error as Error).message });
+  });
+
   const pool = createPool(config.DATABASE_URL);
   const db = createDatabase(pool);
   const tokens = new TokenService(config.JWT_SECRET, config.JWT_TTL_SECONDS);
   registerAuthRoutes(http, db, tokens);
+  const rooms = new RoomService(db);
+  registerRoomRoutes(http, rooms, createAuthGuard(tokens));
 
   const io: ChatServer = new Server(http.server, {
     path: "/socket.io",
@@ -64,6 +90,9 @@ export async function buildApp(config: Config): Promise<App> {
 
   io.on("connection", (socket) => {
     http.log.debug({ socket: socket.id }, "socket connected");
+    // A per-user channel reaches every tab the user has open, on any instance.
+    void socket.join(`user:${socket.data.user.id}`);
+    registerRoomHandlers(io, socket, rooms, http.log);
     socket.on("disconnect", (reason) => {
       http.log.debug({ socket: socket.id, reason }, "socket disconnected");
     });

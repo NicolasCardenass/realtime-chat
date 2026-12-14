@@ -82,3 +82,6 @@ export const loginSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const createRoomSchema = z.object({ name: roomNameSchema });
+export type CreateRoomInput = z.infer<typeof createRoomSchema>;
