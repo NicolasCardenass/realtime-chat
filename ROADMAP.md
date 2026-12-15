@@ -7,7 +7,7 @@
 - [x] Authentication: sign-up and sign-in with JWT, authenticated socket handshake
 - [x] Rooms: create, join, leave and list (REST + socket events)
 - [x] Messages: send, persist and broadcast; history with cursor pagination
-- [ ] Presence: online/offline per room, with multiple tabs per user
+- [x] Presence: online/offline per room, with multiple tabs per user
 - [ ] Typing indicators with throttling and automatic expiry
 - [ ] Read receipts
 - [ ] Horizontal scaling: Redis adapter and Redis-backed presence, tested with two server instances

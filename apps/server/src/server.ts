@@ -10,6 +10,7 @@ import { ChatError } from "./errors.js";
 import { createDatabase, createPool, type Database } from "./database/client.js";
 import { MessageService } from "./messages/service.js";
 import { registerMessageHandlers } from "./messages/socket.js";
+import { PresenceTracker } from "./rooms/presence.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
 import { RoomService } from "./rooms/service.js";
 import { registerRoomHandlers } from "./rooms/socket.js";
@@ -91,14 +92,26 @@ export async function buildApp(config: Config): Promise<App> {
     next();
   });
 
+  const presence = new PresenceTracker(io);
+
   io.on("connection", (socket) => {
     http.log.debug({ socket: socket.id }, "socket connected");
     // A per-user channel reaches every tab the user has open, on any instance.
     void socket.join(`user:${socket.data.user.id}`);
-    registerRoomHandlers(io, socket, rooms, http.log);
+    registerRoomHandlers(io, socket, rooms, presence, http.log);
     registerMessageHandlers(socket, messages, http.log);
+    // Rooms are already empty in "disconnect", so remember them while disconnecting.
+    let joinedRooms: string[] = [];
+    socket.on("disconnecting", () => {
+      joinedRooms = PresenceTracker.roomsOf(socket);
+    });
     socket.on("disconnect", (reason) => {
       http.log.debug({ socket: socket.id, reason }, "socket disconnected");
+      for (const roomId of joinedRooms) {
+        presence.left(socket.data.user.id, roomId).catch((error: unknown) => {
+          http.log.error(error, "presence update failed");
+        });
+      }
     });
   });
 

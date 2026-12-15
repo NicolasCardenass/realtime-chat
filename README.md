@@ -86,9 +86,14 @@ const result = await socket.emitWithAck("message:send", { roomId, body: "Hi!", c
 | `message:send`    | Store and broadcast a message; retries with the same `clientId` are deduplicated |
 | `message:history` | Older messages, newest page first, with a cursor for the next page               |
 
-| Server → client | When                                         |
-| --------------- | -------------------------------------------- |
-| `message:new`   | Someone else in a joined room sent a message |
+| Server → client   | When                                                                  |
+| ----------------- | --------------------------------------------------------------------- |
+| `message:new`     | Someone else in a joined room sent a message                          |
+| `presence:update` | A user's first tab entered or last tab left a room (full online list) |
+
+Presence is derived from live sockets rather than stored flags, so it can't drift when a server
+crashes. A user with several tabs counts once: opening another tab or closing one of them doesn't
+generate an update.
 
 History pages are cut by the message sequence rather than by offset, so messages arriving while a
 user scrolls back never shift or repeat older pages.
