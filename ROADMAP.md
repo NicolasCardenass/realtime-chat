@@ -8,7 +8,7 @@
 - [x] Rooms: create, join, leave and list (REST + socket events)
 - [x] Messages: send, persist and broadcast; history with cursor pagination
 - [x] Presence: online/offline per room, with multiple tabs per user
-- [ ] Typing indicators with throttling and automatic expiry
+- [x] Typing indicators with throttling and automatic expiry
 - [ ] Read receipts
 - [ ] Horizontal scaling: Redis adapter and Redis-backed presence, tested with two server instances
 - [ ] Rate limiting and message validation

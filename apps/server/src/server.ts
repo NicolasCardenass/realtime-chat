@@ -12,8 +12,10 @@ import { MessageService } from "./messages/service.js";
 import { registerMessageHandlers } from "./messages/socket.js";
 import { PresenceTracker } from "./rooms/presence.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
-import { RoomService } from "./rooms/service.js";
+import { RoomService, roomChannel } from "./rooms/service.js";
 import { registerRoomHandlers } from "./rooms/socket.js";
+import { registerTypingHandlers } from "./typing/socket.js";
+import { TypingTracker } from "./typing/tracker.js";
 
 /** Data attached to each authenticated socket. */
 export type SocketData = { user: { id: string; name: string } };
@@ -93,13 +95,20 @@ export async function buildApp(config: Config): Promise<App> {
   });
 
   const presence = new PresenceTracker(io);
+  // Typing updates go to everyone else in the room (the typist's other tabs included).
+  const typing = new TypingTracker((update) => {
+    io.to(roomChannel(update.roomId))
+      .except(`user:${update.user.id}`)
+      .emit("typing:update", update);
+  });
 
   io.on("connection", (socket) => {
     http.log.debug({ socket: socket.id }, "socket connected");
     // A per-user channel reaches every tab the user has open, on any instance.
     void socket.join(`user:${socket.data.user.id}`);
     registerRoomHandlers(io, socket, rooms, presence, http.log);
-    registerMessageHandlers(socket, messages, http.log);
+    registerMessageHandlers(socket, messages, typing, http.log);
+    registerTypingHandlers(socket, typing);
     // Rooms are already empty in "disconnect", so remember them while disconnecting.
     let joinedRooms: string[] = [];
     socket.on("disconnecting", () => {
