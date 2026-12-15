@@ -85,15 +85,21 @@ const result = await socket.emitWithAck("message:send", { roomId, body: "Hi!", c
 | `room:leave`      | Leave a room on every tab of the user                                            |
 | `message:send`    | Store and broadcast a message; retries with the same `clientId` are deduplicated |
 | `message:history` | Older messages, newest page first, with a cursor for the next page               |
+| `typing:set`      | "I'm typing" / "I stopped" (no ack; dropped if not in the room)                  |
 
 | Server → client   | When                                                                  |
 | ----------------- | --------------------------------------------------------------------- |
 | `message:new`     | Someone else in a joined room sent a message                          |
 | `presence:update` | A user's first tab entered or last tab left a room (full online list) |
+| `typing:update`   | Someone else started or stopped typing                                |
 
 Presence is derived from live sockets rather than stored flags, so it can't drift when a server
 crashes. A user with several tabs counts once: opening another tab or closing one of them doesn't
 generate an update.
+
+Typing signals are throttled on the server (at most one broadcast every 2 seconds per tab) and
+expire on their own after 5 seconds of silence, so a closed laptop never leaves "typing…" on
+screen. Sending a message ends the indicator immediately.
 
 History pages are cut by the message sequence rather than by offset, so messages arriving while a
 user scrolls back never shift or repeat older pages.
