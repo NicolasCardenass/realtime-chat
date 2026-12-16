@@ -10,6 +10,8 @@ import { ChatError } from "./errors.js";
 import { createDatabase, createPool, type Database } from "./database/client.js";
 import { MessageService } from "./messages/service.js";
 import { registerMessageHandlers } from "./messages/socket.js";
+import { ReceiptService } from "./receipts/service.js";
+import { registerReceiptHandlers } from "./receipts/socket.js";
 import { PresenceTracker } from "./rooms/presence.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
 import { RoomService, roomChannel } from "./rooms/service.js";
@@ -69,6 +71,7 @@ export async function buildApp(config: Config): Promise<App> {
   const rooms = new RoomService(db);
   registerRoomRoutes(http, rooms, createAuthGuard(tokens));
   const messages = new MessageService(db, rooms);
+  const receipts = new ReceiptService(db);
 
   const io: ChatServer = new Server(http.server, {
     path: "/socket.io",
@@ -106,7 +109,8 @@ export async function buildApp(config: Config): Promise<App> {
     http.log.debug({ socket: socket.id }, "socket connected");
     // A per-user channel reaches every tab the user has open, on any instance.
     void socket.join(`user:${socket.data.user.id}`);
-    registerRoomHandlers(io, socket, rooms, presence, http.log);
+    registerRoomHandlers(io, socket, rooms, presence, receipts, http.log);
+    registerReceiptHandlers(io, socket, receipts, http.log);
     registerMessageHandlers(socket, messages, typing, http.log);
     registerTypingHandlers(socket, typing);
     // Rooms are already empty in "disconnect", so remember them while disconnecting.

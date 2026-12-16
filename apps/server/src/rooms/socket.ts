@@ -2,6 +2,7 @@ import { joinRoomSchema } from "@chat/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import type { ChatServer, ChatSocket } from "../server.js";
 import { handler } from "../socket/handler.js";
+import type { ReceiptService } from "../receipts/service.js";
 import type { PresenceTracker } from "./presence.js";
 import { roomChannel, type RoomService } from "./service.js";
 
@@ -10,6 +11,7 @@ export function registerRoomHandlers(
   socket: ChatSocket,
   rooms: RoomService,
   presence: PresenceTracker,
+  receipts: ReceiptService,
   log: FastifyBaseLogger,
 ) {
   const user = socket.data.user;
@@ -19,7 +21,11 @@ export function registerRoomHandlers(
     handler(log, joinRoomSchema, async ({ roomId }) => {
       const room = await rooms.join(user.id, roomId);
       await socket.join(roomChannel(roomId));
-      return { room, presence: await presence.joined(socket, roomId) };
+      return {
+        room,
+        presence: await presence.joined(socket, roomId),
+        receipts: await receipts.forRoom(roomId),
+      };
     }),
   );
 

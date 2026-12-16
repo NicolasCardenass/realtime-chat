@@ -26,7 +26,10 @@ export type Ack<T> = (result: AckResult<T>) => void;
 
 /** Events the client sends. */
 export interface ClientToServerEvents {
-  "room:join": (input: JoinRoomInput, ack: Ack<{ room: RoomDto; presence: PresenceDto }>) => void;
+  "room:join": (
+    input: JoinRoomInput,
+    ack: Ack<{ room: RoomDto; presence: PresenceDto; receipts: ReadReceiptDto[] }>,
+  ) => void;
   "room:leave": (input: JoinRoomInput, ack: Ack<null>) => void;
   "message:send": (input: SendMessageInput, ack: Ack<MessageDto>) => void;
   "message:history": (input: HistoryQuery, ack: Ack<HistoryPage>) => void;

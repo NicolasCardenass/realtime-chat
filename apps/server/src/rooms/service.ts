@@ -18,6 +18,16 @@ export class RoomService {
         createdAt: rooms.createdAt,
         memberCount: sql<number>`(select count(*)::int from ${roomMembers} where ${roomMembers.roomId} = ${rooms.id})`,
         joined: sql<boolean>`exists (select 1 from ${roomMembers} where ${roomMembers.roomId} = ${rooms.id} and ${roomMembers.userId} = ${userId})`,
+        // Messages from others after the user's read receipt; 0 when not a member.
+        unreadCount: sql<number>`coalesce((
+          select count(*)::int
+          from messages m
+          join room_members rm on rm.room_id = m.room_id and rm.user_id = ${userId}
+          left join messages last_read on last_read.id = rm.last_read_message_id
+          where m.room_id = "rooms"."id"
+            and m.author_id <> ${userId}
+            and m.seq > coalesce(last_read.seq, 0)
+        ), 0)`,
       })
       .from(rooms);
   }

@@ -12,6 +12,8 @@ export type RoomDto = {
   memberCount: number;
   /** Whether the current user is a member. */
   joined: boolean;
+  /** Messages from others newer than the current user's read receipt (0 if not a member). */
+  unreadCount: number;
 };
 
 export type MessageDto = {
