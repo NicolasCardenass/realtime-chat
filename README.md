@@ -110,6 +110,21 @@ your receipt), and joining a room returns every member's receipt.
 History pages are cut by the message sequence rather than by offset, so messages arriving while a
 user scrolls back never shift or repeat older pages.
 
+### Running several instances
+
+Set `REDIS_URL` and every instance attaches the Socket.IO Redis adapter. Broadcasts, presence
+queries (`fetchSockets`) and "leave this room on every tab" then reach sockets connected to any
+instance. A test starts two servers on one database and one Redis, connects Ana to the first and
+Bruno to the second, and checks that messages, presence, typing and read receipts cross over.
+
+```bash
+REDIS_URL=redis://localhost:6379 PORT=4000 INSTANCE_ID=a pnpm --filter @chat/server start
+REDIS_URL=redis://localhost:6379 PORT=4001 INSTANCE_ID=b pnpm --filter @chat/server start
+```
+
+Typing timers stay in the memory of the instance that holds the typist's socket, which is enough
+because that socket always talks to the same instance.
+
 ### Data model
 
 ```mermaid

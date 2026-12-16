@@ -19,6 +19,8 @@ const configSchema = z
       .default("info"),
     CORS_ORIGINS: csv.default(["http://localhost:5173"]),
     DATABASE_URL: z.url().default("postgres://chat:chat@localhost:5432/chat"),
+    /** When set, instances share events through Redis; required to run more than one. */
+    REDIS_URL: z.url().optional(),
     /** Identifies this process in logs and health checks when several instances run. */
     INSTANCE_ID: z.string().default(() => `server-${process.pid}`),
     JWT_SECRET: z

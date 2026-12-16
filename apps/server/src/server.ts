@@ -11,6 +11,7 @@ import { createDatabase, createPool, type Database } from "./database/client.js"
 import { MessageService } from "./messages/service.js";
 import { registerMessageHandlers } from "./messages/socket.js";
 import { ReceiptService } from "./receipts/service.js";
+import { attachRedisAdapter } from "./redis.js";
 import { registerReceiptHandlers } from "./receipts/socket.js";
 import { PresenceTracker } from "./rooms/presence.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
@@ -80,10 +81,15 @@ export async function buildApp(config: Config): Promise<App> {
     connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000 },
   });
 
+  const closeRedis = config.REDIS_URL
+    ? await attachRedisAdapter(io, config.REDIS_URL, http.log)
+    : async () => undefined;
+
   const startedAt = Date.now();
   http.get("/api/health", async () => ({
     status: "ok",
     instance: config.INSTANCE_ID,
+    redis: config.REDIS_URL !== undefined,
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     connections: io.engine.clientsCount,
   }));
@@ -138,6 +144,7 @@ export async function buildApp(config: Config): Promise<App> {
       closing ??= (async () => {
         await new Promise<void>((resolve) => io.close(() => resolve()));
         await http.close();
+        await closeRedis();
         await pool.end();
       })();
       return closing;

@@ -19,10 +19,12 @@
   "dependencies": {
     "@chat/protocol": "workspace:*",
     "@fastify/cors": "^11.4.3",
+    "@socket.io/redis-adapter": "^8.3.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.9",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
+    "redis": "^6.4.0",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
