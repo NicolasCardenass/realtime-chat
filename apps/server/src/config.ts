@@ -21,6 +21,8 @@ const configSchema = z
     DATABASE_URL: z.url().default("postgres://chat:chat@localhost:5432/chat"),
     /** When set, instances share events through Redis; required to run more than one. */
     REDIS_URL: z.url().optional(),
+    /** Messages a user may send per 10 seconds, across all their tabs and instances. */
+    MESSAGE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
     /** Identifies this process in logs and health checks when several instances run. */
     INSTANCE_ID: z.string().default(() => `server-${process.pid}`),
     JWT_SECRET: z

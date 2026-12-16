@@ -125,6 +125,17 @@ REDIS_URL=redis://localhost:6379 PORT=4001 INSTANCE_ID=b pnpm --filter @chat/ser
 Typing timers stay in the memory of the instance that holds the typist's socket, which is enough
 because that socket always talks to the same instance.
 
+### Limits
+
+- **Messages:** 10 per user every 10 seconds (`MESSAGE_RATE_LIMIT`), counted across all tabs and,
+  with Redis, across all instances. Over the limit, `message:send` fails with how long to wait.
+- **Logins:** 10 attempts per minute per client IP; then `429` with `Retry-After`.
+- **Payloads:** socket frames over 64 KB close the connection, long before a message's 2,000
+  characters could matter.
+
+With Redis the counters live in Redis (`INCR` plus an expiry set in the same transaction), so a
+user can't get around a limit by being balanced onto another server.
+
 ### Data model
 
 ```mermaid

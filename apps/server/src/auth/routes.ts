@@ -5,6 +5,7 @@ import type { z } from "zod";
 import type { Database } from "../database/client.js";
 import { users } from "../database/schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
+import type { RateLimiter } from "../ratelimit/limiter.js";
 import type { TokenService } from "./tokens.js";
 
 const UNIQUE_VIOLATION = "23505";
@@ -23,7 +24,12 @@ export function bearerToken(request: FastifyRequest): string | null {
   return header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
 }
 
-export function registerAuthRoutes(app: FastifyInstance, db: Database, tokens: TokenService) {
+export function registerAuthRoutes(
+  app: FastifyInstance,
+  db: Database,
+  tokens: TokenService,
+  loginLimiter: RateLimiter,
+) {
   async function respond(user: UserDto): Promise<AuthResponse> {
     const { token, expiresAt } = await tokens.sign({ userId: user.id, name: user.name });
     return { token, expiresAt: expiresAt.toISOString(), user };
@@ -51,6 +57,14 @@ export function registerAuthRoutes(app: FastifyInstance, db: Database, tokens: T
   });
 
   app.post("/api/auth/login", async (request, reply) => {
+    // Slow down password guessing: 10 attempts per minute per client IP.
+    const limit = await loginLimiter.hit(request.ip);
+    if (!limit.allowed) {
+      return reply
+        .status(429)
+        .header("Retry-After", Math.ceil(limit.retryAfterMs / 1000))
+        .send({ error: "Too many login attempts. Try again in a minute." });
+    }
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return validationError(reply, parsed.error);
     const { email, password } = parsed.data;

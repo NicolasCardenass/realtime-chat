@@ -11,7 +11,7 @@
 - [x] Typing indicators with throttling and automatic expiry
 - [x] Read receipts
 - [x] Horizontal scaling: Redis adapter and Redis-backed presence, tested with two server instances
-- [ ] Rate limiting and message validation
+- [x] Rate limiting and message validation
 - [ ] Web client: Vite + React scaffold and authentication pages
 - [ ] Web client: room list and chat view with history and infinite scroll
 - [ ] Web client: presence, typing indicators and read receipts

@@ -11,7 +11,8 @@ import { createDatabase, createPool, type Database } from "./database/client.js"
 import { MessageService } from "./messages/service.js";
 import { registerMessageHandlers } from "./messages/socket.js";
 import { ReceiptService } from "./receipts/service.js";
-import { attachRedisAdapter } from "./redis.js";
+import { MemoryRateLimiter, RedisRateLimiter, type RateLimiter } from "./ratelimit/limiter.js";
+import { attachRedisAdapter, connectRedis } from "./redis.js";
 import { registerReceiptHandlers } from "./receipts/socket.js";
 import { PresenceTracker } from "./rooms/presence.js";
 import { registerRoomRoutes } from "./rooms/routes.js";
@@ -68,7 +69,6 @@ export async function buildApp(config: Config): Promise<App> {
   const pool = createPool(config.DATABASE_URL);
   const db = createDatabase(pool);
   const tokens = new TokenService(config.JWT_SECRET, config.JWT_TTL_SECONDS);
-  registerAuthRoutes(http, db, tokens);
   const rooms = new RoomService(db);
   registerRoomRoutes(http, rooms, createAuthGuard(tokens));
   const messages = new MessageService(db, rooms);
@@ -79,17 +79,30 @@ export async function buildApp(config: Config): Promise<App> {
     cors: { origin: config.CORS_ORIGINS, credentials: true },
     // Recover rooms and missed events after short disconnects (e.g. a flaky mobile network).
     connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000 },
+    // Messages are capped at 2,000 characters; refuse anything far bigger outright.
+    maxHttpBufferSize: 64 * 1024,
   });
 
-  const closeRedis = config.REDIS_URL
-    ? await attachRedisAdapter(io, config.REDIS_URL, http.log)
+  // With Redis, instances share socket events and rate limits; without it, one instance runs alone.
+  const redis = config.REDIS_URL ? await connectRedis(config.REDIS_URL, http.log) : undefined;
+  const closeAdapter = redis
+    ? await attachRedisAdapter(io, redis.client, http.log)
     : async () => undefined;
+  const limiter = (prefix: string, rule: { limit: number; windowMs: number }): RateLimiter =>
+    redis
+      ? new RedisRateLimiter(redis.client, rule, `ratelimit:${prefix}`)
+      : new MemoryRateLimiter(rule);
+  const limits = {
+    messages: limiter("messages", { limit: config.MESSAGE_RATE_LIMIT, windowMs: 10_000 }),
+    logins: limiter("logins", { limit: 10, windowMs: 60_000 }),
+  };
+  registerAuthRoutes(http, db, tokens, limits.logins);
 
   const startedAt = Date.now();
   http.get("/api/health", async () => ({
     status: "ok",
     instance: config.INSTANCE_ID,
-    redis: config.REDIS_URL !== undefined,
+    redis: redis !== undefined,
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     connections: io.engine.clientsCount,
   }));
@@ -117,7 +130,7 @@ export async function buildApp(config: Config): Promise<App> {
     void socket.join(`user:${socket.data.user.id}`);
     registerRoomHandlers(io, socket, rooms, presence, receipts, http.log);
     registerReceiptHandlers(io, socket, receipts, http.log);
-    registerMessageHandlers(socket, messages, typing, http.log);
+    registerMessageHandlers(socket, messages, typing, limits.messages, http.log);
     registerTypingHandlers(socket, typing);
     // Rooms are already empty in "disconnect", so remember them while disconnecting.
     let joinedRooms: string[] = [];
@@ -126,6 +139,8 @@ export async function buildApp(config: Config): Promise<App> {
     });
     socket.on("disconnect", (reason) => {
       http.log.debug({ socket: socket.id, reason }, "socket disconnected");
+      // During shutdown the clients reconnect to another instance, which announces them again.
+      if (shuttingDown) return;
       for (const roomId of joinedRooms) {
         presence.left(socket.data.user.id, roomId).catch((error: unknown) => {
           http.log.error(error, "presence update failed");
@@ -135,16 +150,19 @@ export async function buildApp(config: Config): Promise<App> {
   });
 
   let closing: Promise<void> | undefined;
+  let shuttingDown = false;
   return {
     http,
     io,
     db,
     close() {
       // io.close() also closes the underlying HTTP server, so Fastify must not close it again.
+      shuttingDown = true;
       closing ??= (async () => {
         await new Promise<void>((resolve) => io.close(() => resolve()));
         await http.close();
-        await closeRedis();
+        await closeAdapter();
+        await redis?.close();
         await pool.end();
       })();
       return closing;
