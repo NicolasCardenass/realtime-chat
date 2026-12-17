@@ -54,6 +54,12 @@ pnpm --filter @chat/server db:migrate
 pnpm --filter @chat/server dev          # http://localhost:4000/api/health
 ```
 
+Web client (proxies `/api` and `/socket.io` to the server on port 4000):
+
+```bash
+pnpm --filter @chat/web dev             # http://localhost:5173
+```
+
 Tests that need a database create and drop a throwaway one through an admin connection:
 
 ```bash
