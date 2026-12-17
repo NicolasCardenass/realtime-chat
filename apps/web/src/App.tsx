@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes } from "react-router";
 import { useAuth } from "./auth/AuthContext";
 import { AuthPage } from "./pages/AuthPage";
-import { HomePage } from "./pages/HomePage";
+import { SocketProvider } from "./lib/socket";
+import { ChatPage } from "./pages/ChatPage";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -39,7 +40,9 @@ export function App() {
         path="/*"
         element={
           <Protected>
-            <HomePage />
+            <SocketProvider>
+              <ChatPage />
+            </SocketProvider>
           </Protected>
         }
       />

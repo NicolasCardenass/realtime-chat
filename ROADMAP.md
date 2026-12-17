@@ -13,7 +13,7 @@
 - [x] Horizontal scaling: Redis adapter and Redis-backed presence, tested with two server instances
 - [x] Rate limiting and message validation
 - [x] Web client: Vite + React scaffold and authentication pages
-- [ ] Web client: room list and chat view with history and infinite scroll
+- [x] Web client: room list and chat view with history and infinite scroll
 - [ ] Web client: presence, typing indicators and read receipts
 - [ ] Reconnection: outbox for unsent messages and resync after reconnecting
 - [ ] End-to-end tests with Playwright (two users in two browsers)
