@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { formatTime, initials, startsGroup } from "../lib/format";
 import type { ChatMessage } from "./useRoom";
 
+type SeenBy = Map<string, { id: string; name: string }[]>;
+
 type Props = {
   messages: ChatMessage[];
   meId: string;
@@ -9,6 +11,8 @@ type Props = {
   loadingOlder: boolean;
   onLoadOlder: () => void;
   onRetry: (message: ChatMessage) => void;
+  /** Readers whose receipt points at each message. */
+  seenBy?: SeenBy;
 };
 
 export function MessageList({
@@ -18,6 +22,7 @@ export function MessageList({
   loadingOlder,
   onLoadOlder,
   onRetry,
+  seenBy,
 }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -108,6 +113,15 @@ export function MessageList({
                 >
                   {message.body}
                 </p>
+                {seenBy?.get(message.id) && (
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Seen by{" "}
+                    {seenBy
+                      .get(message.id)!
+                      .map((user) => user.name)
+                      .join(", ")}
+                  </p>
+                )}
                 {message.failed && (
                   <button
                     type="button"

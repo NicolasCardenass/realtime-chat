@@ -2,10 +2,11 @@ import {
   LIMITS,
   type HistoryPage,
   type MessageDto,
+  type ReadReceiptDto,
   type RoomDto,
   type UserDto,
 } from "@chat/protocol";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { request, useSocket } from "../lib/socket";
 
 /** A message on screen: confirmed by the server, or still being sent. */
@@ -19,6 +20,9 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
   const { socket, status } = useSocket();
   const [room, setRoom] = useState<RoomDto>();
   const [initialPresence, setInitialPresence] = useState<UserDto[]>();
+  /** Latest read receipt per user id. */
+  const [receipts, setReceipts] = useState<Record<string, ReadReceiptDto>>({});
+  const lastMarked = useRef<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -35,6 +39,9 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
         if (!active) return;
         setRoom(joined.room);
         setInitialPresence(joined.presence.online);
+        setReceipts(
+          Object.fromEntries(joined.receipts.map((receipt) => [receipt.userId, receipt])),
+        );
         setMessages(page.messages);
         setCursor(page.nextCursor);
         setError(undefined);
@@ -51,10 +58,16 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
           : [...current, message],
       );
     };
+    const onRead = (receipt: ReadReceiptDto) => {
+      if (receipt.roomId === roomId)
+        setReceipts((current) => ({ ...current, [receipt.userId]: receipt }));
+    };
     socket.on("message:new", onMessage);
+    socket.on("read:update", onRead);
     return () => {
       active = false;
       socket.off("message:new", onMessage);
+      socket.off("read:update", onRead);
     };
   }, [socket, status, roomId]);
 
@@ -105,9 +118,25 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
     [socket, roomId, me],
   );
 
+  // Mark the newest message as read while the tab is visible.
+  useEffect(() => {
+    if (!socket || status !== "connected") return;
+    const markLatest = () => {
+      const latest = [...messages].reverse().find((m) => !m.pending && !m.failed);
+      if (!latest || document.visibilityState !== "visible" || lastMarked.current === latest.id)
+        return;
+      lastMarked.current = latest.id;
+      socket.emit("read:mark", { roomId, messageId: latest.id }, () => undefined);
+    };
+    markLatest();
+    document.addEventListener("visibilitychange", markLatest);
+    return () => document.removeEventListener("visibilitychange", markLatest);
+  }, [socket, status, roomId, messages]);
+
   return {
     room,
     initialPresence,
+    receipts,
     messages,
     error,
     hasOlder: cursor !== null,

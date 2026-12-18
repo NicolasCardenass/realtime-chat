@@ -2,6 +2,9 @@ import { matchPath, Route, Routes, useLocation } from "react-router";
 import { RoomView } from "../chat/RoomView";
 import { Sidebar } from "../chat/Sidebar";
 import { useRooms } from "../chat/useRooms";
+import { useEffect } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { useSocket } from "../lib/socket";
 
 export function ChatPage() {
   const { rooms, error, create, refresh } = useRooms();
@@ -9,6 +12,25 @@ export function ChatPage() {
   const { pathname } = useLocation();
   const activeId = matchPath("/rooms/:roomId", pathname)?.params.roomId;
   const listed = rooms?.find((room) => room.id === activeId);
+  const { socket } = useSocket();
+  const { user } = useAuth();
+
+  // Keep unread badges current: new messages elsewhere, or this user reading on another tab.
+  useEffect(() => {
+    if (!socket) return;
+    const onMessage = (message: { roomId: string }) => {
+      if (message.roomId !== activeId) void refresh();
+    };
+    const onRead = (receipt: { userId: string }) => {
+      if (receipt.userId === user?.id) void refresh();
+    };
+    socket.on("message:new", onMessage);
+    socket.on("read:update", onRead);
+    return () => {
+      socket.off("message:new", onMessage);
+      socket.off("read:update", onRead);
+    };
+  }, [socket, activeId, refresh, user?.id]);
   return (
     <div className="flex h-full">
       <Sidebar rooms={rooms} error={error} onCreate={create} />
