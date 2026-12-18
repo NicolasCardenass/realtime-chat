@@ -1,4 +1,10 @@
-import { LIMITS, type HistoryPage, type MessageDto, type RoomDto } from "@chat/protocol";
+import {
+  LIMITS,
+  type HistoryPage,
+  type MessageDto,
+  type RoomDto,
+  type UserDto,
+} from "@chat/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { request, useSocket } from "../lib/socket";
 
@@ -12,6 +18,7 @@ export type ChatMessage = MessageDto & { pending?: boolean; failed?: boolean };
 export function useRoom(roomId: string, me: { id: string; name: string }) {
   const { socket, status } = useSocket();
   const [room, setRoom] = useState<RoomDto>();
+  const [initialPresence, setInitialPresence] = useState<UserDto[]>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -27,6 +34,7 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
         const page = await request(socket.emitWithAck("message:history", { roomId }));
         if (!active) return;
         setRoom(joined.room);
+        setInitialPresence(joined.presence.online);
         setMessages(page.messages);
         setCursor(page.nextCursor);
         setError(undefined);
@@ -97,5 +105,14 @@ export function useRoom(roomId: string, me: { id: string; name: string }) {
     [socket, roomId, me],
   );
 
-  return { room, messages, error, hasOlder: cursor !== null, loadingOlder, loadOlder, send };
+  return {
+    room,
+    initialPresence,
+    messages,
+    error,
+    hasOlder: cursor !== null,
+    loadingOlder,
+    loadOlder,
+    send,
+  };
 }

@@ -1,9 +1,14 @@
 import { LIMITS } from "@chat/protocol";
 import { useState } from "react";
 
-type Props = { roomName: string; disabled: boolean; onSend: (body: string) => Promise<void> };
+type Props = {
+  roomName: string;
+  disabled: boolean;
+  onSend: (body: string) => Promise<void>;
+  onTyping?: (isTyping: boolean) => void;
+};
 
-export function Composer({ roomName, disabled, onSend }: Props) {
+export function Composer({ roomName, disabled, onSend, onTyping }: Props) {
   const [body, setBody] = useState("");
   const [error, setError] = useState<string>();
   const remaining = LIMITS.messageLength - body.length;
@@ -12,6 +17,7 @@ export function Composer({ roomName, disabled, onSend }: Props) {
     if (!body.trim() || remaining < 0) return;
     const text = body;
     setBody("");
+    onTyping?.(false);
     setError(undefined);
     onSend(text).catch((caught: unknown) =>
       setError(caught instanceof Error ? caught.message : "Couldn't send"),
@@ -36,7 +42,11 @@ export function Composer({ roomName, disabled, onSend }: Props) {
           value={body}
           disabled={disabled}
           placeholder={`Message #${roomName}`}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => {
+            setBody(event.target.value);
+            onTyping?.(event.target.value.trim().length > 0);
+          }}
+          onBlur={() => onTyping?.(false)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter adds a line break.
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
