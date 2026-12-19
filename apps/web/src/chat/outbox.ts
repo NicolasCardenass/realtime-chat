@@ -56,28 +56,32 @@ export class Outbox {
    * rate limited) drops that message and reports it. Concurrent calls share one run.
    */
   flush(send: Sender): Promise<void> {
-    this.flushing ??= (async () => {
+    if (this.flushing) return this.flushing;
+    const run = this.deliver(send);
+    this.flushing = run;
+    // Cleared only after `flushing` was set: an empty outbox finishes synchronously.
+    void run.finally(() => {
+      if (this.flushing === run) this.flushing = null;
+    });
+    return run;
+  }
+
+  private async deliver(send: Sender): Promise<void> {
+    while (this.entries.length > 0) {
+      const entry = this.entries[0]!;
+      let result: AckResult<MessageDto>;
       try {
-        while (this.entries.length > 0) {
-          const entry = this.entries[0]!;
-          let result: AckResult<MessageDto>;
-          try {
-            result = await send(entry);
-          } catch {
-            return; // no ack (timeout or disconnected): keep it for the next attempt
-          }
-          this.remove(entry.clientId);
-          this.emit(
-            result.ok
-              ? { type: "delivered", message: result.data }
-              : { type: "rejected", clientId: entry.clientId, error: result.error },
-          );
-        }
-      } finally {
-        this.flushing = null;
+        result = await send(entry);
+      } catch {
+        return; // no ack (timeout or disconnected): keep it for the next attempt
       }
-    })();
-    return this.flushing;
+      this.remove(entry.clientId);
+      this.emit(
+        result.ok
+          ? { type: "delivered", message: result.data }
+          : { type: "rejected", clientId: entry.clientId, error: result.error },
+      );
+    }
   }
 
   private persist() {

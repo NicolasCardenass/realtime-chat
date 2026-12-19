@@ -16,7 +16,7 @@
 - [x] Web client: room list and chat view with history and infinite scroll
 - [x] Web client: presence, typing indicators and read receipts
 - [x] Reconnection: outbox for unsent messages and resync after reconnecting
-- [ ] End-to-end tests with Playwright (two users in two browsers)
+- [x] End-to-end tests with Playwright (two users in two browsers)
 - [ ] Docker Compose: two server replicas behind nginx, Redis and PostgreSQL
 - [ ] CI (lint, types, unit and integration tests, e2e, Docker)
 - [ ] Final README

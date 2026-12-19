@@ -75,6 +75,16 @@ describe("Outbox", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("can flush again after an empty run", async () => {
+    const outbox = new Outbox("k", memoryStorage());
+    const send = vi.fn(async (e: OutboxEntry) => ({ ok: true as const, data: saved(e) }));
+    await outbox.flush(send); // nothing queued: finishes immediately
+    outbox.enqueue(entry(1));
+    await outbox.flush(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(outbox.list()).toEqual([]);
+  });
+
   it("ignores corrupt storage", () => {
     const storage = memoryStorage();
     storage.setItem("k", "{not json");

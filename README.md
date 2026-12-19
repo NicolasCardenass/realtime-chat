@@ -60,6 +60,15 @@ Web client (proxies `/api` and `/socket.io` to the server on port 4000):
 pnpm --filter @chat/web dev             # http://localhost:5173
 ```
 
+End-to-end tests build nothing themselves: build the server and client first, then Playwright
+starts both (migrating `E2E_DATABASE_URL`) and drives two browsers as two users, covering live
+messages, typing, presence, read receipts, unread badges and history paging:
+
+```bash
+pnpm --filter @chat/server build && pnpm --filter @chat/web build
+E2E_DATABASE_URL=postgres://chat:chat@localhost:5432/chat_e2e pnpm --filter @chat/web e2e
+```
+
 Tests that need a database create and drop a throwaway one through an admin connection:
 
 ```bash
