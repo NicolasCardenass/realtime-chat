@@ -122,13 +122,14 @@ export function MessageList({
                       .join(", ")}
                   </p>
                 )}
+                {message.pending && <p className="text-[11px] text-slate-400">Sending…</p>}
                 {message.failed && (
                   <button
                     type="button"
                     onClick={() => onRetry(message)}
                     className="text-xs font-medium text-red-600 underline"
                   >
-                    Not sent — retry
+                    Not sent{message.error ? ` (${message.error})` : ""} — retry
                   </button>
                 )}
               </div>

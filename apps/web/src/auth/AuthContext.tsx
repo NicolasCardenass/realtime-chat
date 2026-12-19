@@ -1,6 +1,6 @@
 import type { AuthResponse, LoginInput, RegisterInput, UserDto } from "@chat/protocol";
 import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, tokenStore } from "../lib/api";
+import { api, ApiError, tokenStore, userStore } from "../lib/api";
 
 type AuthState = {
   user: UserDto | null;
@@ -16,33 +16,43 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState(tokenStore.get);
-  const [user, setUser] = useState<UserDto | null>(null);
-  const [loading, setLoading] = useState(token !== null);
+  // Start from the cached user so a reload while offline doesn't sign the user out.
+  const [user, setUser] = useState<UserDto | null>(() => (token ? userStore.get() : null));
+  const [checked, setChecked] = useState(false);
+  const loading = token !== null && user === null && !checked;
 
-  // Validate a token saved by an earlier visit.
+  // Validate a token saved by an earlier visit (once per token).
   useEffect(() => {
-    if (!token || user) return;
+    if (!token || checked) return;
     let active = true;
     api<UserDto>("/api/auth/me")
-      .then((me) => active && setUser(me))
+      .then((me) => {
+        if (!active) return;
+        userStore.set(me);
+        setUser(me);
+      })
       .catch((error: unknown) => {
         if (!active) return;
+        // Only a rejected token signs out; being offline keeps the cached session.
         if (error instanceof ApiError && error.status === 401) {
           tokenStore.clear();
           setToken(null);
+          setUser(null);
         }
       })
-      .finally(() => active && setLoading(false));
+      .finally(() => active && setChecked(true));
     return () => {
       active = false;
     };
-  }, [token, user]);
+  }, [token, checked]);
 
   const signIn = useCallback(async (path: string, input: LoginInput | RegisterInput) => {
     const response = await api<AuthResponse>(path, { method: "POST", body: JSON.stringify(input) });
     tokenStore.set(response.token);
+    userStore.set(response.user);
     setToken(response.token);
     setUser(response.user);
+    setChecked(true);
   }, []);
 
   const value = useMemo<AuthState>(

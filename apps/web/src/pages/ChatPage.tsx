@@ -2,6 +2,8 @@ import { matchPath, Route, Routes, useLocation } from "react-router";
 import { RoomView } from "../chat/RoomView";
 import { Sidebar } from "../chat/Sidebar";
 import { useRooms } from "../chat/useRooms";
+import { outboxFor } from "../chat/outbox";
+import { sendWith } from "../chat/useRoom";
 import { useEffect } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useSocket } from "../lib/socket";
@@ -12,8 +14,13 @@ export function ChatPage() {
   const { pathname } = useLocation();
   const activeId = matchPath("/rooms/:roomId", pathname)?.params.roomId;
   const listed = rooms?.find((room) => room.id === activeId);
-  const { socket } = useSocket();
+  const { socket, status } = useSocket();
   const { user } = useAuth();
+
+  // Back online: deliver everything queued while offline (in every room).
+  useEffect(() => {
+    if (socket && status === "connected" && user) void outboxFor(user.id).flush(sendWith(socket));
+  }, [socket, status, user]);
 
   // Keep unread badges current: new messages elsewhere, or this user reading on another tab.
   useEffect(() => {

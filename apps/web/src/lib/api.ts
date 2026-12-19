@@ -10,6 +10,7 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = "chat.token";
+const USER_KEY = "chat.user";
 
 /**
  * The JWT lives in localStorage so new tabs and reloads stay signed in. That's
@@ -19,7 +20,25 @@ const TOKEN_KEY = "chat.token";
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  },
+};
+
+/** The signed-in user, cached so the app still opens (and queues messages) while offline. */
+export const userStore = {
+  get(): { id: string; name: string } | null {
+    try {
+      return JSON.parse(localStorage.getItem(USER_KEY) ?? "null") as {
+        id: string;
+        name: string;
+      } | null;
+    } catch {
+      return null;
+    }
+  },
+  set: (user: { id: string; name: string }) => localStorage.setItem(USER_KEY, JSON.stringify(user)),
 };
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

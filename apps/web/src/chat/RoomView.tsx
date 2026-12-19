@@ -67,7 +67,7 @@ export function RoomView({ listed, onRoomChanged }: Props) {
         hasOlder={hasOlder}
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
-        onRetry={(message) => void send(message.body, message.clientId).catch(() => undefined)}
+        onRetry={(message) => send(message.body, message.clientId)}
         seenBy={seenBy}
       />
       <p className="h-5 px-6 text-xs text-slate-500 italic" aria-live="polite">
@@ -75,8 +75,9 @@ export function RoomView({ listed, onRoomChanged }: Props) {
       </p>
       <Composer
         roomName={room.name}
-        disabled={status !== "connected"}
+        disabled={false}
         onSend={(body) => send(body)}
+        offline={status !== "connected"}
         onTyping={signalTyping}
       />
     </section>

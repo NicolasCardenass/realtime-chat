@@ -4,13 +4,14 @@ import { useState } from "react";
 type Props = {
   roomName: string;
   disabled: boolean;
-  onSend: (body: string) => Promise<void>;
+  onSend: (body: string) => void;
+  /** While offline, messages are queued and sent after reconnecting. */
+  offline?: boolean;
   onTyping?: (isTyping: boolean) => void;
 };
 
-export function Composer({ roomName, disabled, onSend, onTyping }: Props) {
+export function Composer({ roomName, disabled, onSend, onTyping, offline }: Props) {
   const [body, setBody] = useState("");
-  const [error, setError] = useState<string>();
   const remaining = LIMITS.messageLength - body.length;
 
   function submit() {
@@ -18,10 +19,7 @@ export function Composer({ roomName, disabled, onSend, onTyping }: Props) {
     const text = body;
     setBody("");
     onTyping?.(false);
-    setError(undefined);
-    onSend(text).catch((caught: unknown) =>
-      setError(caught instanceof Error ? caught.message : "Couldn't send"),
-    );
+    onSend(text);
   }
 
   return (
@@ -65,8 +63,8 @@ export function Composer({ roomName, disabled, onSend, onTyping }: Props) {
         </button>
       </div>
       <div className="mt-1 flex justify-between text-xs">
-        <span className="text-red-600" role={error ? "alert" : undefined}>
-          {error}
+        <span className="text-amber-600" role="status">
+          {offline ? "You're offline. Messages will be sent when the connection is back." : ""}
         </span>
         {remaining < 200 && (
           <span className={remaining < 0 ? "text-red-600" : "text-slate-400"}>{remaining}</span>

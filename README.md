@@ -142,6 +142,15 @@ because that socket always talks to the same instance.
 With Redis the counters live in Redis (`INCR` plus an expiry set in the same transaction), so a
 user can't get around a limit by being balanced onto another server.
 
+### Offline and reconnection
+
+Every message goes through an **outbox** in `localStorage` before it's sent. While offline the
+composer says so, messages show as "Sending…", and they survive a reload; when the socket
+reconnects they're delivered in order. A send whose acknowledgement never arrived is simply sent
+again with the same `clientId`, which the server deduplicates, so nothing is lost or doubled. On
+reconnect each open room rejoins and reloads its newest messages, and the signed-in user is cached
+so the app still opens without a connection.
+
 ### Data model
 
 ```mermaid
