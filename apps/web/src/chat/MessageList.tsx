@@ -26,7 +26,10 @@ export function MessageList({
 }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const previous = useRef({ first: messages[0]?.id, last: messages.at(-1)?.id, height: 0 });
+  // Starts empty even when the list mounts with messages already loaded, so the first
+  // layout pass scrolls to the newest one. Otherwise the view would open at the top, the
+  // sentinel would be visible and older pages would load before the user scrolled at all.
+  const previous = useRef<{ first?: string; last?: string; height: number }>({ height: 0 });
 
   // Keep the view steady: stick to the bottom for new messages (if already near it),
   // and keep the same message in view when older ones are added above.
