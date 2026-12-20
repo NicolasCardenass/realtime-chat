@@ -76,6 +76,9 @@ export async function buildApp(config: Config): Promise<App> {
 
   const io: ChatServer = new Server(http.server, {
     path: "/socket.io",
+    // WebSocket only: one long-lived connection per client, so a load balancer can spread
+    // clients over instances without sticky sessions (HTTP long-polling would need them).
+    transports: ["websocket"],
     cors: { origin: config.CORS_ORIGINS, credentials: true },
     // Recover rooms and missed events after short disconnects (e.g. a flaky mobile network).
     connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000 },

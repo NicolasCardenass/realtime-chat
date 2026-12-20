@@ -20,7 +20,7 @@ coordinated through Redis.
 
 ```mermaid
 flowchart LR
-    browser1([Browser]) --> lb[nginx<br/>sticky sessions]
+    browser1([Browser]) --> lb[nginx<br/>least_conn]
     browser2([Browser]) --> lb
     lb --> s1[server #1<br/>Fastify + Socket.IO]
     lb --> s2[server #2<br/>Fastify + Socket.IO]
@@ -38,6 +38,7 @@ flowchart LR
 | Data    | PostgreSQL, Redis                                     |
 | Client  | React, Vite                                           |
 | Tooling | pnpm workspaces, ESLint, Prettier, Vitest, Playwright |
+| Deploy  | Docker, Docker Compose, nginx                         |
 
 ## Getting started
 
@@ -139,6 +140,25 @@ REDIS_URL=redis://localhost:6379 PORT=4001 INSTANCE_ID=b pnpm --filter @chat/ser
 
 Typing timers stay in the memory of the instance that holds the typist's socket, which is enough
 because that socket always talks to the same instance.
+
+### Docker: the full stack
+
+`docker compose up` runs everything the way it would be deployed: nginx serves the built client and
+balances `/api` and `/socket.io` over **two server replicas**, which share Redis and PostgreSQL. A
+one-shot `migrate` service applies the migrations before the replicas start, so they never race.
+
+```bash
+JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
+# http://localhost:8080, and the X-Upstream header shows which replica answered
+curl -si http://localhost:8080/api/health
+```
+
+No sticky sessions are needed: client and server only use the WebSocket transport, so each
+connection is one long-lived TCP stream that stays on the replica it opened on, and nginx can hand
+new connections to the least busy one (`least_conn`). HTTP long-polling would need stickiness,
+because its requests must keep hitting the server that holds the session. If a replica stops,
+its clients reconnect through nginx to the other one, rejoin their rooms and flush their outbox;
+users on both sides keep talking because the replicas exchange events through Redis.
 
 ### Limits
 
