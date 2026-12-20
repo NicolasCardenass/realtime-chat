@@ -18,5 +18,5 @@
 - [x] Reconnection: outbox for unsent messages and resync after reconnecting
 - [x] End-to-end tests with Playwright (two users in two browsers)
 - [x] Docker Compose: two server replicas behind nginx, Redis and PostgreSQL
-- [ ] CI (lint, types, unit and integration tests, e2e, Docker)
+- [x] CI (lint, types, unit and integration tests, e2e, Docker)
 - [ ] Final README
