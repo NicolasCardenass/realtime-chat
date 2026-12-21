@@ -1,22 +1,29 @@
 # Realtime Chat
 
+[![CI](https://github.com/NicolasCardenass/realtime-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasCardenass/realtime-chat/actions/workflows/ci.yml)
+
 > 🇧🇷 Resumo em português no [final deste arquivo](#resumo-em-português).
 
 **A real-time chat built to scale out.** Rooms, message history, presence, typing indicators and
 read receipts over WebSockets — designed so that several server instances can run side by side,
 coordinated through Redis.
 
-> 🚧 Work in progress — see the [roadmap](./ROADMAP.md).
+![Two users chatting across two server replicas: unread badge, read receipt, presence and typing indicator](docs/chat.png)
 
-## Planned features
+## Features
 
-- Rooms with persistent message history and cursor-based pagination.
-- Presence (who's online), typing indicators and read receipts.
-- Typed real-time protocol shared by server and client, validated with zod.
-- Horizontal scaling: Socket.IO Redis adapter, so users on different servers see each other.
-- Reconnection handling with an outbox for messages sent while offline.
+- **Rooms** with persistent history, loaded page by page while scrolling up.
+- **Presence**, **typing indicators** and **read receipts** ("Seen by"), plus unread counts per room.
+- **Typed real-time protocol** shared by server and client and validated with zod on both ends.
+- **Horizontal scaling:** two server replicas behind nginx, coordinated through Redis, so users
+  connected to different servers talk to each other; stopping one replica loses no messages.
+- **Offline-first sending:** an outbox queues messages while disconnected and delivers them in
+  order on reconnect, without duplicates.
+- **Abuse limits** shared across instances: messages per user, login attempts per IP.
+- **Tested end to end:** server integration tests run two instances on one Redis, Playwright drives
+  two browsers, and CI boots the whole Docker stack.
 
-## Planned architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -30,6 +37,15 @@ flowchart LR
     s2 --> pg
 ```
 
+The repository is a pnpm workspace:
+
+| Path                | What it is                                                       |
+| ------------------- | ---------------------------------------------------------------- |
+| `packages/protocol` | Event names, payload schemas (zod) and DTOs shared by both sides |
+| `apps/server`       | Fastify REST API + Socket.IO server, Drizzle migrations          |
+| `apps/web`          | React client (Vite, Tailwind), unit tests and Playwright e2e     |
+| `deploy/nginx.conf` | Static client + load balancing across the replicas               |
+
 ## Tech stack
 
 | Area    | Technologies                                          |
@@ -42,7 +58,8 @@ flowchart LR
 
 ## Getting started
 
-Requirements: Node.js 22+ and pnpm 10+.
+The quickest way to see everything running is Docker (see [below](#docker-the-full-stack)). For
+development you need Node.js 22+, pnpm 10+ and PostgreSQL (Redis is optional with one instance).
 
 ```bash
 pnpm install
@@ -205,6 +222,17 @@ makes resending a message after a reconnect harmless.
 ## Resumo em português
 
 **Realtime Chat** é um chat em tempo real com salas, histórico de mensagens, presença (quem está
-online), indicador de "digitando…" e confirmação de leitura, pensado para rodar em vários servidores
-ao mesmo tempo coordenados pelo Redis. Projeto em desenvolvimento; o progresso está no
-[roadmap](./ROADMAP.md).
+online), indicador de "digitando…", confirmação de leitura e contador de não lidas.
+
+- **Servidor:** Fastify + Socket.IO em TypeScript, PostgreSQL (Drizzle) para as mensagens e Redis
+  para ligar várias instâncias. Um protocolo tipado e validado com zod é compartilhado com o cliente.
+- **Escala horizontal:** o `docker compose up` sobe duas réplicas do servidor atrás do nginx. Como
+  o cliente usa só WebSocket, não são necessárias sticky sessions; o Redis repassa os eventos entre
+  as réplicas, e derrubar uma delas não faz perder mensagens.
+- **Offline:** mensagens enviadas sem conexão ficam numa fila (outbox) no navegador e são entregues
+  em ordem quando a conexão volta, sem duplicar.
+- **Qualidade:** testes de integração com dois servidores, testes de ponta a ponta com dois
+  navegadores (Playwright) e CI que roda tudo, inclusive a stack Docker.
+
+Para rodar: `JWT_SECRET=$(openssl rand -hex 32) docker compose up --build` e abrir
+http://localhost:8080.

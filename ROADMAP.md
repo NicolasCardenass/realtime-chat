@@ -19,4 +19,4 @@
 - [x] End-to-end tests with Playwright (two users in two browsers)
 - [x] Docker Compose: two server replicas behind nginx, Redis and PostgreSQL
 - [x] CI (lint, types, unit and integration tests, e2e, Docker)
-- [ ] Final README
+- [x] Final README
